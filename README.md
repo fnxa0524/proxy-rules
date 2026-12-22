@@ -16,6 +16,11 @@ Shadowrocket 配置（`shadowrocket.conf`）：
 https://raw.githubusercontent.com/fnxa0524/proxy-rules/main/shadowrocket.conf
 ```
 
+## 当前版本
+
+- `clashmi.js`：**v3.11**（`2026.12.22-clash-client-v3.11`）：Emby 两 CF 入口按端口精确对齐小火箭（`:443 REJECT`、`a.mobaiemby.site:80 DIRECT`）；补齐网易/阿里邮箱细端点；`kimi.com` / `moonshot.cn` 归入 `🎯 国内直连`。
+- `shadowrocket.conf`：**V4.10**（`2026-12-22 V4.10`）：`♻️ 全局优先` `url-test` 间隔 `600s` → `1800s`；补 Cloudflare 直连兜底 `RULE-SET`（排在 Emby REJECT 与业务规则之后）；`kimi.com` / `moonshot.cn` 归入 `🎯 国内直连`（去掉 `force-remote-dns`）。
+
 ## clashmi.js
 
 JS 覆写脚本（main(config)），适配 Clash-Client。动态地区分组、DNS 分流；机场私有节点 DNS 由脚本运行时从配置继承，不写进仓库。

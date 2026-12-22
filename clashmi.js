@@ -1,6 +1,6 @@
 /*
  * Clash Mi / Mihomo｜节点 DNS 兼容与 DoH 修订版
- * 版本：2026.12.15-clash-client-v3.10（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
+ * 版本：2026.12.22-clash-client-v3.11（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
  *
  * 设计原则：
  * - 机场提供节点及其必需的节点 DNS；普通网站策略由脚本接管；
@@ -8,10 +8,11 @@
  * - TUN 由各端本地设置管理，本脚本不写 tun；
  * - 2026-12-11 适配：规则集改 raw 直链（不用 CDN 缓存链接）；补红果剧集组（与小火箭 V4.7 一致，默认走代理）。
  * - 2026-12-11 v2：分组对齐小火箭（统一出口总控、业务组默认跟统一出口）；地区/运营商按节点名+服务器地址匹配。
+ * - 2026-12-22 v3.11：Emby 两 CF 入口按端口精确对齐小火箭（:443 REJECT、a:80 DIRECT）；补齐网易/阿里邮箱细端点；kimi.com/moonshot.cn 改 🎯 国内直连（置前防泛规则抢占，无公司网阻断证据）。
  * - 未经实机验收，不得作为生产配置。
  */
 
-var TEMPLATE_VERSION = "2026.12.15-clash-client-v3.10";
+var TEMPLATE_VERSION = "2026.12.22-clash-client-v3.11";
 
 // =========================
 // 可调参数
@@ -572,8 +573,10 @@ function buildRules() {
     "DOMAIN-SUFFIX,hsslive.cn,DIRECT",
 
     // Emby：CF 线路与直连 CDN / IP 必须精确隔离；禁止宽泛 mobaiemby.site DIRECT。
-    "DOMAIN,a.mobaiemby.site,🎛️ 统一出口",
-    "DOMAIN,m.20269909.xyz,🎛️ 统一出口",
+    // 与小火箭精确端口策略对齐：仅拦截两已知 CF 入口的 443 端口；a.mobaiemby.site:80 保持 DIRECT。
+    "AND,((DOMAIN,a.mobaiemby.site),(DST-PORT,443)),REJECT",
+    "AND,((DOMAIN,m.20269909.xyz),(DST-PORT,443)),REJECT",
+    "AND,((DOMAIN,a.mobaiemby.site),(DST-PORT,80)),DIRECT",
     "DOMAIN,mygcdn.mobaiemby.site,DIRECT",
     "DOMAIN,mygcns.mobaiemby.site,DIRECT",
     "IP-CIDR,209.33.172.84/32,DIRECT,no-resolve",
@@ -605,8 +608,9 @@ function buildRules() {
     "DOMAIN-SUFFIX,cursor.com,🤖 AI专属",
     "DOMAIN-SUFFIX,cursor.sh,🤖 AI专属",
     "DOMAIN-SUFFIX,githubcopilot.com,🤖 AI专属",
-    "DOMAIN-SUFFIX,kimi.com,🤖 AI专属",
-    "DOMAIN-SUFFIX,moonshot.cn,🤖 AI专属",
+    // 国内 AI（置前防被 ai-domain 等泛规则抢占；无公司网阻断证据，若实测阻断再移至💼 公司内容）
+    "DOMAIN-SUFFIX,kimi.com,🎯 国内直连",
+    "DOMAIN-SUFFIX,moonshot.cn,🎯 国内直连",
     "DOMAIN-SUFFIX,midjourney.com,🤖 AI专属",
     "DOMAIN-SUFFIX,replicate.com,🤖 AI专属",
     "DOMAIN-SUFFIX,runwayml.com,🤖 AI专属",
@@ -681,8 +685,25 @@ function buildRules() {
     "DOMAIN-SUFFIX,smtp.qq.com,💼 公司内容",
     "DOMAIN-SUFFIX,imap.qq.com,💼 公司内容",
     "DOMAIN-SUFFIX,pop.qq.com,💼 公司内容",
+    // 网易邮箱常用网页与客户端协议端点（对齐小火箭，避免接管整个网易业务）
     "DOMAIN-SUFFIX,mail.163.com,💼 公司内容",
+    "DOMAIN,email.163.com,💼 公司内容",
+    "DOMAIN,imap.163.com,💼 公司内容",
+    "DOMAIN,smtp.163.com,💼 公司内容",
+    "DOMAIN,pop.163.com,💼 公司内容",
+    "DOMAIN,pop3.163.com,💼 公司内容",
+    "DOMAIN-SUFFIX,qiye.163.com,💼 公司内容",
+    "DOMAIN-SUFFIX,163mail.com,💼 公司内容",
+    "DOMAIN-SUFFIX,163mail.net,💼 公司内容",
+    "DOMAIN-SUFFIX,126.com,💼 公司内容",
+    "DOMAIN-SUFFIX,yeah.net,💼 公司内容",
+    // 阿里邮箱常用网页与客户端协议端点（对齐小火箭）
     "DOMAIN-SUFFIX,mail.aliyun.com,💼 公司内容",
+    "DOMAIN-SUFFIX,qiye.aliyun.com,💼 公司内容",
+    "DOMAIN-SUFFIX,mxhichina.com,💼 公司内容",
+    "DOMAIN,imap.aliyun.com,💼 公司内容",
+    "DOMAIN,pop3.aliyun.com,💼 公司内容",
+    "DOMAIN,smtp.aliyun.com,💼 公司内容",
     "DOMAIN-KEYWORD,qqmail,💼 公司内容",
     "DOMAIN-SUFFIX,pstatp.com,💼 公司内容",
     "DOMAIN-SUFFIX,toutiao.com,💼 公司内容",
