@@ -1,6 +1,8 @@
 name: vpngate-pool
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * 1"
 permissions:
   contents: write
 jobs:
