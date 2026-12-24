@@ -1,6 +1,6 @@
 /*
  * Clash Mi / Mihomo｜节点 DNS 兼容与 DoH 修订版
- * 版本：2026.12.22-clash-client-v3.11（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
+ * 版本：2026.12.24-clash-client-v3.12（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
  *
  * 设计原则：
  * - 机场提供节点及其必需的节点 DNS；普通网站策略由脚本接管；
@@ -9,10 +9,11 @@
  * - 2026-12-11 适配：规则集改 raw 直链（不用 CDN 缓存链接）；补红果剧集组（与小火箭 V4.7 一致，默认走代理）。
  * - 2026-12-11 v2：分组对齐小火箭（统一出口总控、业务组默认跟统一出口）；地区/运营商按节点名+服务器地址匹配。
  * - 2026-12-22 v3.11：Emby 两 CF 入口按端口精确对齐小火箭（:443 REJECT、a:80 DIRECT）；补齐网易/阿里邮箱细端点；kimi.com/moonshot.cn 改 🎯 国内直连（置前防泛规则抢占，无公司网阻断证据）。
+ * - 2026-12-24 v3.12：新增 🏠 日韩家宽（VPN Gate 志愿者 OpenVPN 池，经 ♻️ 全局优先前置出境；池每周自动刷新；重要账号勿走）。
  * - 未经实机验收，不得作为生产配置。
  */
 
-var TEMPLATE_VERSION = "2026.12.22-clash-client-v3.11";
+var TEMPLATE_VERSION = "2026.12.24-clash-client-v3.12";
 
 // =========================
 // 可调参数
@@ -918,6 +919,22 @@ function main(config) {
   addExisting(masterChoices, "⭐ 优选域名");
   addExisting(masterChoices, "🌐 其他节点");
   addIf(masterChoices, "🫴 手动选择");
+  // 日韩家宽：VPN Gate 志愿者池（provider 拉取，每周刷新），前置走全局优先（EDT 出境）。
+  if (!config["proxy-providers"] || typeof config["proxy-providers"] !== "object") config["proxy-providers"] = {};
+  config["proxy-providers"]["vpngate-home"] = {
+    type: "http",
+    url: "https://raw.githubusercontent.com/fnxa0524/proxy-rules/main/vpngate-pool.yaml",
+    path: "./proxy_providers/vpngate-home.yaml",
+    interval: 86400,
+    proxy: "DIRECT",
+    override: { "dialer-proxy": "♻️ 全局优先" },
+    "health-check": { enable: true, url: SETTINGS.healthUrl, interval: 300, timeout: 8000, lazy: true }
+  };
+  push({ name: "🇯🇵 家宽自动", type: "url-test", url: SETTINGS.healthUrl, interval: 300, tolerance: 200, lazy: true, use: ["vpngate-home"], filter: "^JP-" });
+  push({ name: "🇰🇷 家宽自动", type: "url-test", url: SETTINGS.healthUrl, interval: 300, tolerance: 200, lazy: true, use: ["vpngate-home"], filter: "^KR-" });
+  push({ name: "🏠 日韩家宽", type: "select", proxies: ["🇯🇵 家宽自动", "🇰🇷 家宽自动"], use: ["vpngate-home"] });
+  addIf(masterChoices, "🏠 日韩家宽");
+
   push({ name: "🎛️ 统一出口", type: "select", proxies: masterChoices });
 
   // 业务组：默认走统一出口。
