@@ -1,0 +1,16 @@
+name: sstp-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe SSTP nodes
+        run: |
+          git clone --depth 1 https://github.com/439949562/vpngate-lite.git /tmp/lite
+          ls /tmp/lite
+          python3 /tmp/lite/vpngate_lite.py --help || true
