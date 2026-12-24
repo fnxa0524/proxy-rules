@@ -1,6 +1,6 @@
 /*
  * Clash Mi / Mihomo｜节点 DNS 兼容与 DoH 修订版
- * 版本：2026.12.24-clash-client-v3.14（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
+ * 版本：2026.12.24-clash-client-v3.13（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
  *
  * 设计原则：
  * - 机场提供节点及其必需的节点 DNS；普通网站策略由脚本接管；
@@ -9,13 +9,10 @@
  * - 2026-12-11 适配：规则集改 raw 直链（不用 CDN 缓存链接）；补红果剧集组（与小火箭 V4.7 一致，默认走代理）。
  * - 2026-12-11 v2：分组对齐小火箭（统一出口总控、业务组默认跟统一出口）；地区/运营商按节点名+服务器地址匹配。
  * - 2026-12-22 v3.11：Emby 两 CF 入口按端口精确对齐小火箭（:443 REJECT、a:80 DIRECT）；补齐网易/阿里邮箱细端点；kimi.com/moonshot.cn 改 🎯 国内直连（置前防泛规则抢占，无公司网阻断证据）。
- * - 2026-12-24 v3.14：接入日韩免费家宽 OpenVPN 池（vpngate-home.yaml，dialer-proxy 指向 ♻️ 全局优先），隔离策略组避免死循环，默认不接管日常与敏感流量。
  * - 未经实机验收，不得作为生产配置。
  */
 
-var TEMPLATE_VERSION = "2026.12.24-clash-client-v3.14";
-var HOME_PROVIDER_KEY = "vpngate-home";
-var HOME_PROVIDER_URL = "https://raw.githubusercontent.com/fnxa0524/best-cf/main/vpngate-home.yaml";
+var TEMPLATE_VERSION = "2026.12.24-clash-client-v3.13";
 
 // =========================
 // 可调参数
@@ -98,19 +95,9 @@ function filterNodes(names, pattern) {
   return out;
 }
 
-function getBaseProviderKeys(config) {
-  var providers = config["proxy-providers"];
-  if (!providers || typeof providers !== "object") return [];
-  var out = [];
-  var keys = Object.keys(providers);
-  for (var i = 0; i < keys.length; i++) {
-    if (keys[i] !== HOME_PROVIDER_KEY) out.push(keys[i]);
-  }
-  return out;
-}
-
 function hasProviders(config) {
-  return getBaseProviderKeys(config).length > 0;
+  var providers = config["proxy-providers"];
+  return !!(providers && typeof providers === "object" && Object.keys(providers).length > 0);
 }
 
 function hasAnyRegion(name) {
@@ -219,7 +206,6 @@ function normalizeProxyProviders(config) {
   var keys = Object.keys(providers);
   for (var i = 0; i < keys.length; i++) {
     var key = keys[i];
-    if (key === HOME_PROVIDER_KEY) continue;
     var p = providers[key];
     if (!p || typeof p !== "object") continue;
 
@@ -774,15 +760,15 @@ function buildRules() {
   return rules;
 }
 
-function addNodeSource(group, directNodes, providerKeys, filter, excludeFilter) {
+function addNodeSource(group, directNodes, providerPresent, filter, excludeFilter) {
   group.proxies = directNodes.slice();
-  if (providerKeys && providerKeys.length > 0) group.use = providerKeys.slice();
+  if (providerPresent) group["include-all-providers"] = true;
   if (filter) group.filter = "(?i)" + filter;
   group["exclude-filter"] = "(?i)" + (excludeFilter || INFO_RE);
   return group;
 }
 
-function fallbackGroup(name, directNodes, providerKeys, filter, excludeFilter) {
+function fallbackGroup(name, directNodes, providerPresent, filter, excludeFilter) {
   return addNodeSource({
     name: name,
     type: "fallback",
@@ -792,10 +778,10 @@ function fallbackGroup(name, directNodes, providerKeys, filter, excludeFilter) {
     lazy: true,
     "max-failed-times": 3,
     "expected-status": 204
-  }, directNodes, providerKeys, filter, excludeFilter);
+  }, directNodes, providerPresent, filter, excludeFilter);
 }
 
-function urlTestGroup(name, directNodes, providerKeys, filter, excludeFilter) {
+function urlTestGroup(name, directNodes, providerPresent, filter, excludeFilter) {
   return addNodeSource({
     name: name,
     type: "url-test",
@@ -806,10 +792,10 @@ function urlTestGroup(name, directNodes, providerKeys, filter, excludeFilter) {
     lazy: true,
     "max-failed-times": 3,
     "expected-status": 204
-  }, directNodes, providerKeys, filter, excludeFilter);
+  }, directNodes, providerPresent, filter, excludeFilter);
 }
 
-function loadBalanceGroup(name, directNodes, providerKeys, filter, excludeFilter) {
+function loadBalanceGroup(name, directNodes, providerPresent, filter, excludeFilter) {
   return addNodeSource({
     name: name,
     type: "load-balance",
@@ -820,12 +806,12 @@ function loadBalanceGroup(name, directNodes, providerKeys, filter, excludeFilter
     lazy: true,
     "max-failed-times": 3,
     "expected-status": 204
-  }, directNodes, providerKeys, filter, excludeFilter);
+  }, directNodes, providerPresent, filter, excludeFilter);
 }
 
-function selectNodeGroup(name, choices, directNodes, providerKeys, filter, excludeFilter) {
+function selectNodeGroup(name, choices, directNodes, providerPresent, filter, excludeFilter) {
   var group = { name: name, type: "select", proxies: uniq(choices.concat(directNodes)) };
-  if (providerKeys && providerKeys.length > 0) group.use = providerKeys.slice();
+  if (providerPresent) group["include-all-providers"] = true;
   if (filter) group.filter = "(?i)" + filter;
   group["exclude-filter"] = "(?i)" + (excludeFilter || INFO_RE);
   return group;
@@ -838,8 +824,7 @@ function main(config) {
 
   normalizeProxyProviders(config);
 
-  var baseProviderKeys = getBaseProviderKeys(config);
-  var providerPresent = baseProviderKeys.length > 0;
+  var providerPresent = hasProviders(config);
   var infos = nodeInfos(config);
   var allNodes = [];
   for (var ai = 0; ai < infos.length; ai++) allNodes.push(infos[ai].name);
@@ -904,74 +889,34 @@ function main(config) {
   }
 
   // 基础组：全局优先 + 地区 + 运营商 + 其他节点 + 手动选择（对齐小火箭分组）。
-  // 使用显式 use: baseProviderKeys 代替 include-all-providers，物理隔离 vpngate-home 防死循环与误走家宽。
-  // inline 订阅没有该类节点且没有基础 Provider 时，不生成空组。
-  push(urlTestGroup("♻️ 全局优先", allNodes, baseProviderKeys, null, INFO_RE));
+  // inline 订阅没有该类节点且没有 Provider 时，不生成空组。
+  push(urlTestGroup("♻️ 全局优先", allNodes, providerPresent, null, INFO_RE));
   for (var gi = 0; gi < regionDefs.length; gi++) {
     var rd = regionDefs[gi];
     if (!providerPresent && regionMembers[rd.key].length === 0) continue;
-    push(fallbackGroup(rd.label, regionMembers[rd.key], baseProviderKeys, REGION_RE[rd.key], INFO_RE));
+    push(fallbackGroup(rd.label, regionMembers[rd.key], providerPresent, REGION_RE[rd.key], INFO_RE));
   }
   for (var gj = 0; gj < ispDefs.length; gj++) {
     var idf = ispDefs[gj];
     if (!providerPresent && ispMembers[idf.key].length === 0) continue;
-    push(fallbackGroup(idf.label, ispMembers[idf.key], baseProviderKeys, ISP_RE[idf.key], INFO_RE));
+    push(fallbackGroup(idf.label, ispMembers[idf.key], providerPresent, ISP_RE[idf.key], INFO_RE));
   }
   var otherExclude = INFO_RE + "|" + REGION_RE.HK + "|" + REGION_RE.JP + "|" + REGION_RE.KR + "|" + REGION_RE.US + "|" + REGION_RE.SG + "|" + REGION_RE.TW + "|" + REGION_RE.DE + "|" + REGION_RE.MY + "|" + REGION_RE.AU + "|" + REGION_RE.GB + "|" + REGION_RE.NL + "|" + REGION_RE.CA + "|" + ISP_RE.CT + "|" + ISP_RE.CM + "|" + ISP_RE.CU;
   if (providerPresent || otherNodes.length > 0) {
-    push(fallbackGroup("🌐 其他节点", otherNodes, baseProviderKeys, null, otherExclude));
+    push(fallbackGroup("🌐 其他节点", otherNodes, providerPresent, null, otherExclude));
   }
   var youxuanNodes = filterNodes(allNodes, "^优选-");
   if (providerPresent || youxuanNodes.length > 0) {
-    push(fallbackGroup("⭐ 优选域名", youxuanNodes, baseProviderKeys, "^优选-", INFO_RE));
+    push(fallbackGroup("⭐ 优选域名", youxuanNodes, providerPresent, "^优选-", INFO_RE));
   }
-  push(selectNodeGroup("🫴 手动选择", [], allNodes, baseProviderKeys, null, INFO_RE));
+  push(selectNodeGroup("🫴 手动选择", [], allNodes, providerPresent, null, INFO_RE));
 
-  // 日韩家宽链式出口组（仅使用 vpngate-home provider，经 dialer-proxy: ♻️ 全局优先 持久链式出境）。
-  push({
-    name: "🏠 日本家宽",
-    type: "url-test",
-    use: [HOME_PROVIDER_KEY],
-    filter: "(?i)^JP-",
-    url: SETTINGS.healthUrl,
-    interval: 600,
-    tolerance: 150,
-    timeout: 5000,
-    lazy: true,
-    "max-failed-times": 3,
-    "expected-status": 204
-  });
-  push({
-    name: "🏠 韩国家宽",
-    type: "url-test",
-    use: [HOME_PROVIDER_KEY],
-    filter: "(?i)^KR-",
-    url: SETTINGS.healthUrl,
-    interval: 600,
-    tolerance: 150,
-    timeout: 5000,
-    lazy: true,
-    "max-failed-times": 3,
-    "expected-status": 204
-  });
-  push({
-    name: "🏠 家宽手动",
-    type: "select",
-    use: [HOME_PROVIDER_KEY]
-  });
-  push({
-    name: "🏠 家宽出口",
-    type: "select",
-    proxies: ["🏠 日本家宽", "🏠 韩国家宽", "🏠 家宽手动"]
-  });
-
-  // 总控组：改这里一个地方，下面业务组跟着变（与小火箭一致）。默认仍走高速双 EDT，家宽仅作可选项。
+  // 总控组：改这里一个地方，下面业务组跟着变（与小火箭一致）。
   var masterChoices = ["♻️ 全局优先"];
   for (var mi = 0; mi < regionDefs.length; mi++) addExisting(masterChoices, regionDefs[mi].label);
   for (var mj = 0; mj < ispDefs.length; mj++) addExisting(masterChoices, ispDefs[mj].label);
   addExisting(masterChoices, "⭐ 优选域名");
   addExisting(masterChoices, "🌐 其他节点");
-  addIf(masterChoices, "🏠 家宽出口");
   addIf(masterChoices, "🫴 手动选择");
   push({ name: "🎛️ 统一出口", type: "select", proxies: masterChoices });
 
@@ -981,7 +926,6 @@ function main(config) {
   var aiChoices = ["🎛️ 统一出口"];
   addExisting(aiChoices, "🇺🇸 美国");
   addExisting(aiChoices, "🇸🇬 新加坡");
-  addIf(aiChoices, "🏠 家宽出口");
   addIf(aiChoices, "🫴 手动选择");
   push({ name: "🤖 AI专属", type: "select", proxies: aiChoices });
 
@@ -989,7 +933,6 @@ function main(config) {
   addExisting(tiktokChoices, "🇯🇵 日本");
   addExisting(tiktokChoices, "🇸🇬 新加坡");
   addExisting(tiktokChoices, "🇺🇸 美国");
-  addIf(tiktokChoices, "🏠 家宽出口");
   addIf(tiktokChoices, "🫴 手动选择");
   push({ name: "🌍 TikTok", type: "select", proxies: tiktokChoices });
 
@@ -998,7 +941,6 @@ function main(config) {
   addExisting(videoChoices, "🇯🇵 日本");
   addExisting(videoChoices, "🇸🇬 新加坡");
   addExisting(videoChoices, "🇺🇸 美国");
-  addIf(videoChoices, "🏠 家宽出口");
   addIf(videoChoices, "DIRECT");
   push({ name: "📺 视频服务", type: "select", proxies: videoChoices });
 
@@ -1009,7 +951,6 @@ function main(config) {
   addExisting(mediaChoices, "🇭🇰 香港");
   addExisting(mediaChoices, "🇹🇼 台湾");
   addExisting(mediaChoices, "🇰🇷 韩国");
-  addIf(mediaChoices, "🏠 家宽出口");
   push({ name: "🎬 流媒体稳定", type: "select", proxies: mediaChoices });
 
   var telegramChoices = ["🎛️ 统一出口"];
@@ -1037,27 +978,6 @@ function main(config) {
   config.rules = buildRules();
   config.dns = inheritNodeDns(config, buildDns());
   config.sniffer = buildSniffer();
-
-  // 注入日韩家宽 OpenVPN provider（置于 inheritNodeDns 之后，避免误判纯 inline 订阅含远程节点 DNS）。
-  config["proxy-providers"] = config["proxy-providers"] || {};
-  config["proxy-providers"][HOME_PROVIDER_KEY] = {
-    type: "http",
-    url: HOME_PROVIDER_URL,
-    path: "./providers/vpngate-home.yaml",
-    interval: 1800,
-    proxy: "♻️ 全局优先",
-    "health-check": {
-      enable: true,
-      url: SETTINGS.healthUrl,
-      interval: 600,
-      timeout: 5000,
-      lazy: true,
-      "expected-status": 204
-    },
-    override: {
-      "dialer-proxy": "♻️ 全局优先"
-    }
-  };
 
   // TUN 不在这里写：由各端 Clash Mi 本地核心设置管理。
   config.mode = "rule";
