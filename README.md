@@ -18,7 +18,7 @@ https://raw.githubusercontent.com/fnxa0524/proxy-rules/main/shadowrocket.conf
 
 ## 当前版本
 
-- `clashmi.js`：**v3.11**（`2026.12.22-clash-client-v3.11`）：Emby 两 CF 入口按端口精确对齐小火箭（`:443 REJECT`、`a.mobaiemby.site:80 DIRECT`）；补齐网易/阿里邮箱细端点；`kimi.com` / `moonshot.cn` 归入 `🎯 国内直连`。
+- `clashmi.js`：**v3.14**（`2026.12.24-clash-client-v3.14`）：接入日韩免费家宽 OpenVPN 池（`vpngate-home.yaml`，`override.dialer-proxy: ♻️ 全局优先` 持久链式），基础组改为显式 `use: baseProviderKeys` 物理隔离家宽防死循环，新增 `🏠 日本家宽` / `🏠 韩国家宽` / `🏠 家宽手动` / `🏠 家宽出口`（仅作为可选项加入统一出口/AI/TikTok/视频/流媒体组，默认不接管日常与敏感流量）。
 - `shadowrocket.conf`：**V4.10**（`2026-12-22 V4.10`）：`♻️ 全局优先` `url-test` 间隔 `600s` → `1800s`；补 Cloudflare 直连兜底 `RULE-SET`（排在 Emby REJECT 与业务规则之后）；`kimi.com` / `moonshot.cn` 归入 `🎯 国内直连`（去掉 `force-remote-dns`）。
 
 ## clashmi.js
