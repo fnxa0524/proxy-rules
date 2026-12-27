@@ -583,7 +583,7 @@ function buildRules() {
     "DOMAIN,ttvip.xiaoheixh.de,DIRECT",
     "DOMAIN-SUFFIX,embys.bbroot.com,DIRECT",
     // 原守候影院口径：Emby 关键词走代理（排在直连线路与两 CF 入口 REJECT 之后，只兜底未知 Emby 域名）
-    "DOMAIN-KEYWORD,emby,🎛️统一出口",
+    "DOMAIN-KEYWORD,emby,🎛️ 统一出口",
     "IP-CIDR,209.33.172.84/32,DIRECT,no-resolve",
     "IP-CIDR,45.143.131.228/32,DIRECT,no-resolve",
     "IP-CIDR,37.123.192.219/32,DIRECT,no-resolve",
