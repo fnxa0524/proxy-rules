@@ -1,6 +1,6 @@
 /*
  * Clash Mi / Mihomo｜节点 DNS 兼容与 DoH 修订版
- * 版本：2026.12.24-clash-client-v3.13（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
+ * 版本：2026.12.27-clash-client-v3.14（原 2026.11.05-node-dns-doh-x-v1，2026-12-11 适配 Clash-Client）
  *
  * 设计原则：
  * - 机场提供节点及其必需的节点 DNS；普通网站策略由脚本接管；
@@ -12,7 +12,7 @@
  * - 未经实机验收，不得作为生产配置。
  */
 
-var TEMPLATE_VERSION = "2026.12.24-clash-client-v3.13";
+var TEMPLATE_VERSION = "2026.12.27-clash-client-v3.14";
 
 // =========================
 // 可调参数
@@ -579,6 +579,11 @@ function buildRules() {
     "AND,((DOMAIN,a.mobaiemby.site),(DST-PORT,80)),DIRECT",
     "DOMAIN,mygcdn.mobaiemby.site,DIRECT",
     "DOMAIN,mygcns.mobaiemby.site,DIRECT",
+    // 墨云阁反代线路直连（2026-12-27 李红要求加入；运营商优选须直连才生效）
+    "DOMAIN,ttvip.xiaoheixh.de,DIRECT",
+    "DOMAIN-SUFFIX,embys.bbroot.com,DIRECT",
+    // 原守候影院口径：Emby 关键词兜底直连（排在两 CF 入口 REJECT 之后，不影响拦截）
+    "DOMAIN-KEYWORD,emby,DIRECT",
     "IP-CIDR,209.33.172.84/32,DIRECT,no-resolve",
     "IP-CIDR,45.143.131.228/32,DIRECT,no-resolve",
     "IP-CIDR,37.123.192.219/32,DIRECT,no-resolve",
