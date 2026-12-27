@@ -582,6 +582,8 @@ function buildRules() {
     // 墨云阁反代线路直连（2026-12-27 李红要求加入；运营商优选须直连才生效）
     "DOMAIN,ttvip.xiaoheixh.de,DIRECT",
     "DOMAIN-SUFFIX,embys.bbroot.com,DIRECT",
+    // 守候影院：Emby 关键词走代理（已知直连线路在前先命中）
+    "DOMAIN-KEYWORD,emby,🎛️ 统一出口",
     "IP-CIDR,209.33.172.84/32,DIRECT,no-resolve",
     "IP-CIDR,45.143.131.228/32,DIRECT,no-resolve",
     "IP-CIDR,37.123.192.219/32,DIRECT,no-resolve",
